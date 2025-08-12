@@ -1,0 +1,29 @@
+{{- if .Values.app.pvcCommon.enabled }}
+{{- $volumeMode := .Values.app.pvcCommon.volumeMode }}
+{{- $accessMode := .Values.app.pvcCommon.accessMode }}
+{{- $storageClass := .Values.app.pvcCommon.storageClass }}
+{{- $pvc := list "pvc" "PVC" -}}
+{{- range .Values.app.volumes }}
+{{- if has .type $pvc }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .name | quote }}
+  labels:
+    {{- include "app.labels" $ | nindent 4 }}
+spec:
+  {{- if $storageClass }}
+  storageClass: {{ $storageClass | quote }}
+  {{- end }}
+  accessModes:
+    - {{ $accessMode }}
+  {{- if $volumeMode }}
+  volumeMode: {{ $volumeMode | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .size | quote }}
+---
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,24 @@
+{{- if .Values.app.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "app.fullname" . | quote }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+    {{- if .Values.app.monitoring.additionalLabels }}
+    {{- include "quote.object" .Values.app.monitoring.additionalLabels | indent 4}}
+    {{- end }}
+  annotations:
+    {{- include "app.annotations" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: {{ .Values.app.monitoring.port }}
+      honorLabels: {{ .Values.app.monitoring.honorLabels }}
+      interval: {{ .Values.app.monitoring.interval }}
+      path: {{ .Values.app.monitoring.path }}
+      scrapeTimeout: {{ .Values.app.monitoring.scrapeTimeout }}
+{{- end }}

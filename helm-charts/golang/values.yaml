@@ -1,0 +1,226 @@
+# Global configuration
+global:
+  # Completely replace generated chart name
+  fullnameOverride: ""
+
+  # Annotations used in all chart resources.
+  annotations: {}
+
+  # Labels used in all chart resources.
+  labels: {}
+
+  # Global name of secret to registry access for all apps in chart.
+  pullSecret: ""
+
+  globalExtraEnvsCM: {}
+  globalExtraSecret: {}
+
+# Application config
+app:
+  # Override service name.
+  nameOverride: ""
+
+  # Annotations used in all sources of the app.
+  annotations: {}
+
+  cmAnnotations: {}
+
+  secretAnnotations: {}
+
+  # Labels used in all sources of the app.
+  labels: {}
+
+  # Override name of secret to registry access.
+  pullSecret: ""
+
+  # Define initcontainer parameters.
+  # If you need more than one init container use enum with range separator symbol as "-".
+  # initContainers:
+  #   - name: init_container_name
+  #     image: registry/name:tag
+  #     imagePullPolicy: Always
+  #     command: ["/bin/sh", "-c"]
+  #     args:
+  #     volumeMounts:
+  #     ports:
+  #       - name: portname
+  #         containerPort: 8080
+  initContainers: ''
+
+  # Lifecycle hooks for the container. Examples:
+  # lifecycleHooks: |
+  #   postStart:
+  #     exec:
+  #       command: [ "/bin/sh", "-c", "echo Hello from the postStart handler > /usr/share/message" ]
+  #   preStop:
+  #     exec:
+  #       command: [ "/bin/sh", "-c", "echo Stopping container > /dev/stdout" ]
+  lifecycleHooks: []
+
+  # Main docker image of the service
+  image:
+    registry: 'example.com/example'
+    name: 'example-name'
+    tag: 'latest'
+    pullPolicy: IfNotPresent # Possible values: Always, Never, IfNotPresent.
+
+  # Define minimum count of replicas.
+  replicas: 1
+
+  # Configure strategy used to replace old Pods by new ones. "Recreate" or "RollingUpdate".
+  # "RollingUpdate" is the default value.
+  strategy: {}
+
+  # The resources allocated for each replica, both requests and limits.
+  # resources:
+  #   requests:
+  #     memory: 128Mi
+  #     cpu: 100m
+  #   limits:
+  #     memory: 128Mi
+  #     cpu: 100m
+  resources: {}
+
+  # Example: appCommand: '[ "bash", "start.sh" ]'
+  appCommand: []
+
+  migration:
+    enabled: false
+    annotations:
+      helm.sh/hook: pre-install,pre-upgrade
+      helm.sh/hook-weight: "-1"
+      helm.sh/hook-delete-policy: before-hook-creation
+    # command: '["/app/antifraud-collector", "migrate"]'
+    commandArgs: []
+
+  # Arguments to start container. List each argument with a hyphen from each new line.
+  args: []
+
+  # Determine envs of the app with range like:
+  # envs:
+  #   - name:
+  #     value:
+  envs: []
+
+  # Determine envs that goes to ConfigMap.
+  envsToCM: {}
+
+  #Determine secrets that goes to secrets stringData.
+  secretsStringData: []
+
+  # Volumes section examples:
+  # volumes:
+  #   - type: hostPath
+  #     readOnly: true
+  #     mountPath: '/app/log'
+  #     hostPath: '/var/lib/example/log'
+  #     hostPathType: Directory
+  #   - type: configMap
+  #     name: nginx-conf
+  #     mountPath: '/etc/nginx/templates/'
+  #     configMapItems:
+  #       - configMapKey: nginx.conf
+  #         configFileName: default.conf.template
+  #   - type: PVC
+  #     name: test-pvc
+  #     size: 100Mi
+  #     mountPath: '/mount/path'
+  volumes: []
+
+  # Define common PVC config. Example:
+  # pvcCommon:
+  #   enabled: true
+  #   volumeMode: Filesystem
+  #   accessMode: ReadWriteMany
+  #   storageClass: ""
+  pvcCommon:
+    enabled: false
+
+  # Determine parameters to run service. Examples:
+  # service:
+  #   enabled: true
+  #   type: NodePort
+  # ports:
+  #   - name: api
+  #     protocol: TCP
+  #     internalPort: 9000
+  #     externalPort: 80
+  #     nodePort: 30000
+  service:
+    enabled: false
+
+  # Probes configuration. Examples:
+  #   enabled: true
+  #   readiness:
+  #     initialDelaySeconds: 10
+  #     httpGet:
+  #       port: 8082
+  #       path: "/readiness"
+  #   liveness:
+  #     initialDelaySeconds: 10
+  #     httpGet:
+  #       port: 8082
+  #       path: "/healthz"
+  #   startup: {}
+  probes:
+    enabled: false
+
+  # ingress example:
+  #   enabled: false
+  #   nameOverride: {}
+  #   labels: {}
+  #   annotations: {}
+  #   className: nginx
+  #   tls:
+  #     - hosts:
+  #         - dev.example.com
+  #   rules:
+  #     - host: dev.example.com
+  #       paths:
+  #         - path: /api/example
+  #           pathType: ImplementationSpecific
+  #           # Can be choose between "name" and "port"
+  #           port: 8080
+  #           # name: api
+  ingress:
+    enabled: false
+
+  # NodeSelector configuration of the validators.
+  nodeSelector: {}
+
+  # Deployment affinity configuration.
+  affinity: {}
+
+  # Tolerations of the validators pods.
+  tolerations: []
+
+  podDisruptionBudget:
+    enabled: false
+    # An eviction is allowed if at least "minAvailable" pods selected by "selector"
+    # will still be available after the eviction, i.e. even in the absence of the evicted pod.
+    # So for example you can prevent all voluntary evictions by specifying "100%".
+    minAvailable: 1
+    # An eviction is allowed if at most "maxUnavailable" pods selected by "selector"
+    # are unavailable after the eviction, i.e. even in absence of the evicted pod.
+    # For example, one can prevent all voluntary evictions by specifying 0.
+    # This is a mutually exclusive setting with "minAvailable".
+    # maxUnavailable: ""
+
+# Monitoring configuration.
+  monitoring:
+    # Is monitoring enabled?
+    enabled: false
+    # Name of the service port this endpoint refers to.
+    port: "api"
+    # Metric scrape interval.
+    interval: 30s
+    # Scrape request path.
+    path: /metrics
+    # Scrape request timeout.
+    scrapeTimeout: 5s
+    # HonorLabels chooses the metric’s labels on collisions with target labels.
+    honorLabels: true
+    # Additional monitoring labels.
+    additionalLabels:
+      prometheus: default
+

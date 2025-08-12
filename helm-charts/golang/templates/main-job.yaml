@@ -1,0 +1,49 @@
+{{- if .Values.app.migration.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "app.fullname" . }}-migration
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+  annotations:
+    {{- include "app.annotations" . | nindent 4 }}
+    {{- with .Values.app.migration.annotations -}}
+    {{- include "quote.object" . | nindent 4 }}
+    {{- end }}
+spec:
+  template:
+    metadata:
+      labels:
+        {{- include "app.labels" . | nindent 8 }}
+      annotations:
+        {{- include "app.annotations" . | nindent 8 }}
+        {{- with .Values.app.migration.annotations -}}
+        {{- include "quote.object" . | nindent 8 }}
+        {{- end }}
+    spec:
+      imagePullSecrets:
+        - name: {{ default .Values.global.pullSecret .Values.app.pullSecret }}
+      containers:
+      - name: {{ .Chart.Name }}
+        image: "{{ .Values.app.image.registry }}/{{ .Values.app.image.name }}:{{ .Values.app.image.tag }}"
+        imagePullPolicy: {{ .Values.app.image.pullPolicy | quote }}
+        command: {{ .Values.app.migration.command}}
+        args:
+          {{- range .Values.app.migration.commandArgs }}
+          - {{ . | quote }}
+          {{- end }}
+        {{- if .Values.app.envs}}
+        env:
+          {{- range .Values.app.envs}}
+          - name: {{ .name }}
+            value: {{ .value }}
+          {{- end }}
+        {{- end }}
+        envFrom:
+          {{- if or .Values.global.globalExtraEnvsCM  .Values.app.envsToCM }}
+          - configMapRef:
+              name: {{ include "app.fullname" . }}
+          {{- end }}
+      restartPolicy: {{ .Values.app.migration.restartPolicy | default "OnFailure" }}
+  backoffLimit: {{ .Values.app.migration.backoffLimit | default 4 }}
+{{- end }}

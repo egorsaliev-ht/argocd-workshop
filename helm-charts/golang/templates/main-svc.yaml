@@ -1,0 +1,28 @@
+{{- if .Values.app.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  {{- if .Values.app.service.nameOverride }}
+  name: {{ .Values.app.service.nameOverride | quote }}
+  {{- else }}
+  name: {{ include "app.fullname" . }}
+  {{- end }}
+  labels:
+    {{- include "app.full.labels" . | nindent 4 }}
+  annotations:
+    {{- include "app.full.annotations" . | indent 4 }}
+spec:
+  type: {{ .Values.app.service.type }}
+  selector:
+    {{- include "app.selectorLabels" . | nindent 4 }}
+  ports:
+    {{- range .Values.app.ports }}
+    - name: {{ .name }}
+      protocol: {{ .protocol }}
+      port: {{ .externalPort }}
+      targetPort: {{ .internalPort }}
+      {{- if .nodePort }}
+      nodePort: {{ .nodePort }}
+      {{- end }}
+    {{- end }}
+{{- end }}

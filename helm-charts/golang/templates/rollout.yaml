@@ -1,0 +1,160 @@
+{{- if .Values.app.strategy -}}
+{{- $pvc := list "pvc" "PVC" -}}
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.full.labels" . | nindent 4 }}
+  annotations:
+    {{- include "app.full.annotations" . | indent 4 }}
+    {{- include "app.checksumPodAnnotations" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "app.selectorLabels" . | nindent 6 }}
+  replicas: {{ .Values.app.replicas }}
+  strategy: {{- toYaml .Values.app.strategy | nindent 4 }}
+  template:
+    metadata:
+      labels:
+        {{- include "app.full.labels" . | nindent 8 }}
+      annotations:
+        {{- include "app.full.annotations" . | indent 8 }}
+        {{- include "app.checksumPodAnnotations" . | nindent 8 }}
+    spec:
+      {{- if or .Values.global.pullSecret .Values.app.pullSecret }}
+      imagePullSecrets:
+        - name: {{ default .Values.global.pullSecret .Values.app.pullSecret }}
+      {{- end }}
+      {{- if .Values.app.initContainers }}
+      initContainers:
+        {{- include "common.tplvalues.render" (dict "value" .Values.app.initContainers "context" $) | nindent 8 }}
+          envFrom:
+            {{- if or .Values.global.globalExtraEnvsCM  .Values.app.envsToCM }}
+            - configMapRef:
+                name: {{ include "app.fullname" . }}
+            {{- end }}
+            {{- if or .Values.global.globalExtraEnvsCM  .Values.app.secretsStringData }}
+            - secretRef:
+                name: {{ include "app.fullname" . }}
+            {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ include "app.fullname" . }}
+          {{- with .Values.app.lifecycleHooks }}
+          lifecycle:
+          {{- tpl . $ | nindent 12 }}
+          {{- end }}
+          {{- if .Values.app.image.registry }}
+          image: "{{ .Values.app.image.registry }}/{{ .Values.app.image.name }}:{{ .Values.app.image.tag }}"
+          {{- else }}
+          image: "{{ .Values.app.image.name }}:{{ .Values.app.image.tag }}"
+          {{- end }}
+          imagePullPolicy: {{ .Values.app.image.pullPolicy | quote }}
+          resources: {{- toYaml .Values.app.resources | nindent 12 }}
+          command: {{ .Values.app.appCommand }}
+          {{- if .Values.app.args}}
+          args:
+            {{- range .Values.app.args }}
+            - {{ . | quote }}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.app.envs}}
+          env:
+            {{- range .Values.app.envs}}
+            - name: {{ .name }}
+              value: {{ .value }}
+            {{- end }}
+          {{- end }}
+          envFrom:
+            {{- if or .Values.global.globalExtraEnvsCM  .Values.app.envsToCM }}
+            - configMapRef:
+                name: {{ include "app.fullname" . }}
+            {{- end }}
+            {{- if or .Values.global.globalExtraSecret  .Values.app.secretsStringData }}
+            - secretRef:
+                name: {{ include "app.fullname" . }}
+            {{- end }}
+          ports:
+          {{- range .Values.app.ports }}
+            - name: {{ .name }}
+              protocol: {{ .protocol }}
+              containerPort: {{ .internalPort }}
+          {{- end }}
+          {{- if .Values.app.volumes }}
+          volumeMounts:
+            {{- range .Values.app.volumes }}
+            {{- if eq .type "hostPath" }}
+              {{- if .name }}
+            - name: {{ .name }}
+              {{- else }}
+            - name: {{ include "sanitize" (cat (include "test.fullname" $ ) .mountPath ) | quote }}
+              {{- end }}
+              mountPath: {{ .mountPath | quote }}
+              {{- if .readOnly }}
+              readOnly: {{ .readOnly }}
+              {{- end }}
+            {{- else if eq .type "configMap" }}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath | quote }}
+              {{- if .readOnly }}
+              readOnly: {{ .readOnly }}
+              {{- end }}
+            {{- else if has .type $pvc }}
+            - name: {{ .name }}
+              mountPath: {{ .mountPath | quote }}
+            {{- end }}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.app.probes.enabled }}
+          {{- if .Values.app.probes.readiness }}
+          readinessProbe: {{- toYaml .Values.app.probes.readiness | nindent 12 }}
+          {{- end }}
+          {{- if .Values.app.probes.liveness }}
+          livenessProbe: {{- toYaml .Values.app.probes.liveness | nindent 12 }}
+          {{- end }}
+          {{- if .Values.app.probes.startup }}
+          startupProbe: {{- toYaml .Values.app.probes.startup | nindent 12 }}
+          {{- end }}
+          {{- end }}
+      {{- if .Values.app.volumes }}
+      volumes:
+        {{- range .Values.app.volumes }}
+        {{- if eq .type "hostPath" }}
+          {{- if .name }}
+        - name: {{ .name }}
+          {{- else }}
+        - name: {{ include "sanitize" (cat (include "test.fullname" $ ) .mountPath ) | quote }}
+          {{- end }}
+          hostPath:
+            path: {{ .hostPath | quote }}
+            {{- if .hostPathType }}
+            type: {{ .hostPathType }}
+            {{- end }}
+        {{- else if eq .type "configMap" }}
+        - name: {{ .name }}
+          configMap:
+            name: {{ include "app.fullname" $ }}
+            items:
+              {{- range .configMapItems }}
+              - key: {{ .configMapKey }}
+                path: {{ .configFileName }}
+              {{- end }}
+        {{- else if has .type $pvc }}
+        - name: {{ .name }}
+          persistentVolumeClaim:
+            claimName: {{ .name }}
+        {{- end }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.app.nodeSelector }}
+      nodeSelector: {{- toYaml .Values.app.nodeSelector | nindent 8 }}
+      {{- end }}
+      {{- if .Values.app.affinity }}
+      affinity: {{- toYaml .Values.app.affinity | nindent 8 }}
+      {{- end }}
+      {{- if .Values.app.tolerations }}
+      tolerations: {{- toYaml .Values.app.tolerations | nindent 8 }}
+      {{- end }}
+{{- end }}
