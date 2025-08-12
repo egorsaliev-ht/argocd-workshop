@@ -1,0 +1,78 @@
+argo-rollouts:
+  enabled: true
+  controller:
+    replicas: 2
+    image:
+      tag: "v1.7.2"
+    resources: {}
+    #  limits:
+    #    cpu: 100m
+    #    memory: 128Mi
+    #    ephemeral-storage: 1Gi
+    #  requests:
+    #    cpu: 50m
+    #    memory: 64Mi
+
+    metrics:
+      enabled: false
+      service:
+        portName: metrics
+        port: 8090
+        annotations: {}
+      serviceMonitor:
+        enabled: true
+        namespace: ""
+        additionalLabels: {}
+        additionalAnnotations: {}
+        relabelings: []
+        metricRelabelings: []
+
+    livenessProbe:
+      httpGet:
+        path: /healthz
+        port: healthz
+      initialDelaySeconds: 30
+      periodSeconds: 20
+      failureThreshold: 3
+      successThreshold: 1
+      timeoutSeconds: 10
+
+    readinessProbe:
+      httpGet:
+        path: /metrics
+        port: metrics
+      initialDelaySeconds: 15
+      periodSeconds: 5
+      failureThreshold: 3
+      successThreshold: 1
+      timeoutSeconds: 4
+
+  dashboard:
+    enabled: true
+    readonly: true
+    image:
+      tag: "v1.7.2"
+    resources: {}
+    service:
+      type: ClusterIP
+      annotations: {}
+      labels: {}
+      portName: dashboard
+      port: 3100
+      targetPort: 3100
+
+    ingress:
+      enabled: true
+      annotations:
+        cert-manager.io/cluster-issuer: "dc25-letsencrypt"
+      labels: {}
+      ingressClassName: "nginx"
+      hosts:
+        - argorollouts.infra.argoworkshop.hilbertteam.com
+      paths:
+        - /
+      pathType: Prefix
+      tls:
+        - secretName: argorollouts-ingress-tls
+          hosts:
+            - argorollouts.infra.argoworkshop.hilbertteam.com

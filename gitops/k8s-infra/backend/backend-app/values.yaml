@@ -1,0 +1,108 @@
+golang:
+  # Global configuration
+  global:
+    # Completely replace generated chart name
+    fullnameOverride: ""
+    # Annotations used in all chart resources.
+    annotations: {}
+    # Labels used in all chart resources.
+    labels: {}
+    # Global name of secret to registry access for all apps in chart.
+    pullSecret: "registry-credentials"
+    globalExtraEnvsCM: {}
+    globalExtraSecret: {}
+  app:
+    # Override service name.
+    nameOverride: ""
+    # Annotations used in all sources of the app.
+    annotations:
+      vault.security.banzaicloud.io/vault-addr: "https://vault.vault.svc.cluster.local:8200"
+      vault.security.banzaicloud.io/vault-role: "test-app"
+      vault.security.banzaicloud.io/vault-skip-verify: "true"
+    initContainers: []
+    lifecycleHooks: []
+    image:
+      registry: 'hilbertteam.gitlab.yandexcloud.net:5050/hilbert-team/devopsconf2025/argocd-worshop'
+      name: 'backend-app'
+      tag: '1.0.306'
+      pullPolicy: IfNotPresent # Possible values: Always, Never, IfNotPresent.
+    pullSecret: "registry-credentials"
+    replicas: 2
+    envsToCM:
+      DB_USER: vault:secret/data/test/backend/test-app#DB_USER
+      DB_PASSWORD: vault:secret/data/test/backend/test-app#DB_PASSWORD
+    # strategy: {}
+    # strategy:
+    #   canary:
+    #     canaryService: backend-app
+    #     steps:
+    #       - setWeight: 50
+    #       - pause: {}
+    # strategy:
+    #   canary:
+    #     canaryService: backend-app
+    #     steps:
+    #     - setWeight: 50
+    #     - pause: {duration: 60}
+    strategy:
+      canary:
+        analysis:
+          templates:
+            - templateName: pass
+              clusterScope: true
+          startingStep: 1
+        canaryService: backend-app
+        steps:
+          - setWeight: 50
+          - pause: {duration: 60}
+    # strategy:
+    #   canary:
+    #     analysis:
+    #       templates:
+    #         - templateName: fail
+    #           clusterScope: true
+    #       startingStep: 1
+    #     canaryService: backend-app
+    #     steps:
+    #       - setWeight: 20
+    #       - pause: {duration: 60}
+    #       - setWeight: 40
+    #       - pause: {duration: 60}
+    #       - setWeight: 60
+    #       - pause: {duration: 60}
+    #       - setWeight: 80
+    #       - pause: {duration: 60}
+    resources:
+      requests:
+        memory: 128Mi
+        cpu: 100m
+      limits:
+        memory: 256Mi
+    # appCommand: '[]'
+    args: []
+    service:
+      enabled: true
+      type: ClusterIP
+      nameOverride: backend-app
+    ports:
+      - name: api
+        protocol: TCP
+        internalPort: 8080
+        externalPort: 8080
+    ingress:
+      enabled: true
+      className: nginx
+      nameOverride: backend-app
+      annotations:
+        cert-manager.io/cluster-issuer: "dc25-letsencrypt"
+      tls:
+        - hosts:
+            - backend-app.infra.argoworkshop.hilbertteam.com
+      rules:
+        - host: backend-app.infra.argoworkshop.hilbertteam.com
+          paths:
+            - path: /
+              pathType: Prefix
+              port: 8080
+    probes:
+      enabled: false
