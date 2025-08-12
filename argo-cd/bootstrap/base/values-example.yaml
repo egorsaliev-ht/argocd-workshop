@@ -1,0 +1,209 @@
+global:
+  domain: argo-cd.exmpl.com
+controller:
+  resources:
+    limits:
+      cpu: 1
+      memory: 1024Mi
+    requests:
+      cpu: 50m
+      memory: 512Mi
+  metrics:
+    enabled: true
+    rules:
+      enabled: true
+      namespace: "infra"
+      spec:
+        - alert: ArgoAppMissing
+          expr: |
+            absent(argocd_app_info) == 1
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "[Argo CD] No reported applications"
+            description: >
+              Argo CD has not reported any applications data for the past 15 minutes which
+              means that it must be down or not functioning properly.  This needs to be
+              resolved for this cloud to continue to maintain state.
+        - alert: ArgoAppNotSynced
+          expr: |
+            argocd_app_info{sync_status!="Synced"} == 1
+          for: 12h
+          labels:
+            severity: warning
+          annotations:
+            summary: "[{{`{{$labels.name}}`}}] Application not synchronized"
+            description: >
+              The application [{{`{{$labels.name}}`}} has not been synchronized for over
+              12 hours which means that the state of this cloud has drifted away from the
+              state inside Git.
+applicationSet:
+  resources:
+    limits:
+      cpu: 100m
+      memory: 128Mi
+    requests:
+      cpu: 10m
+      memory: 96Mi
+  metrics:
+    enabled: true
+dex:
+  resources:
+    limits:
+      cpu: 100m
+      memory: 64Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+redis:
+  resources: 
+    limits:
+      cpu: 50m
+      memory: 64Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+notifications:
+  resources:
+    limits:
+      cpu: 50m
+      memory: 64Mi
+    requests:
+      cpu: 10m
+      memory: 32Mi
+  metrics:
+    enabled: true
+server:
+  resources:
+    limits:
+      cpu: 50m
+      memory: 256Mi
+    requests:
+      cpu: 10m
+      memory: 64Mi
+  ingress:
+    enabled: true
+    annotations:
+      nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+      nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+      cert-manager.io/cluster-issuer: letsencrypt-infra
+    ingressClassName: "ingress-nginx-internal"
+    tls: true
+  metrics:
+    enabled: true
+repoServer:
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 30m
+      memory: 256Mi
+  env:
+    - name: HELM_PLUGINS
+      value: /custom-tools/helm-plugins/
+    - name: HELM_SECRETS_CURL_PATH
+      value: /custom-tools/curl
+    - name: HELM_SECRETS_SOPS_PATH
+      value: /custom-tools/sops
+    - name: HELM_SECRETS_VALS_PATH
+      value: /custom-tools/vals
+    - name: HELM_SECRETS_KUBECTL_PATH
+      value: /custom-tools/kubectl
+    - name: HELM_SECRETS_BACKEND
+      value: sops
+    - name: HELM_SECRETS_VALUES_ALLOW_SYMLINKS
+      value: "false"
+    - name: HELM_SECRETS_VALUES_ALLOW_ABSOLUTE_PATH
+      value: "true"
+    - name: HELM_SECRETS_VALUES_ALLOW_PATH_TRAVERSAL
+      value: "false"
+    - name: HELM_SECRETS_WRAPPER_ENABLED
+      value: "true"
+    - name: HELM_SECRETS_DECRYPT_SECRETS_IN_TMP_DIR
+      value: "true"
+    - name: HELM_SECRETS_HELM_PATH
+      value: /usr/local/bin/helm
+    - name: HELM_SECRETS_IGNORE_MISSING_VALUES
+      value: "true"
+  volumes:
+    - name: custom-tools
+      emptyDir: {}
+    - name: helm-secrets-private-keys
+      secret:
+        secretName: helm-secrets-private-keys
+  volumeMounts:
+    - name: custom-tools
+      mountPath: /custom-tools/
+    - mountPath: /helm-secrets-private-keys/
+      name: helm-secrets-private-keys
+  serviceAccount:
+    create: true
+    name: "argocd-repo-server"
+  initContainers:
+    - name: download-sops-tools
+      image: alpine:latest
+      command:
+        - sh
+        - -ec
+      env:
+        - name: HELM_SECRETS_VERSION
+          value: 4.6.0
+        - name: SOPS_VERSION
+          value: 3.8.1
+        - name: KUBECTL_VERSION
+          value: 1.28.2
+      args:
+        - |
+          mkdir -p /custom-tools/helm-plugins
+          wget -O- https://github.com/jkroepke/helm-secrets/releases/download/v${HELM_SECRETS_VERSION}/helm-secrets.tar.gz | tar -C /custom-tools/helm-plugins -xzf-;
+          wget -O /custom-tools/sops https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.amd64
+          wget -O /custom-tools/kubectl https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin/linux/amd64/kubectl
+          wget -O /custom-tools/curl https://github.com/moparisthebest/static-curl/releases/latest/download/curl-amd64
+          chmod +x /custom-tools/*
+      volumeMounts:
+        - mountPath: /custom-tools
+          name: custom-tools
+  metrics:
+    enabled: true
+configs:
+  cm:
+    helm.valuesFileSchemes: secrets+gpg-import, secrets+gpg-import-kubernetes, secrets+age-import, secrets+age-import-kubernetes, secrets, https
+    accounts.cicd: apiKey,login
+    accounts.cicd.enabled: true
+  rbac:
+    policy.default: 'role:readonly'
+    policy.csv: |
+      p, role:cicd-role, applications, *, */*, allow
+      p, role:cicd-role, applicationsets, *, */*, allow
+      g, cicd-group, role:cicd-role
+      g, cicd, cicd-group
+  params:
+    server.insecure: true
+  repositories:
+    argo-cd:
+      password: asdfsadf
+      project: default
+      type: git
+      url: https://ttt.git
+      username: argo
+    application:
+      password: asdfsadf
+      project: default
+      type: git
+      url: https://ttt.git
+      username: argo
+    applicationset:
+      password: asdfsadf
+      project: default
+      type: git
+      url: https://ttt.git
+      username: argo
+    main-helm-repo:
+      password: ttt
+      project: infra
+      name: main-helm-repo
+      type: helm
+      url: https://tttle/
+      username: admin

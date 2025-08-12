@@ -1,0 +1,22 @@
+replicaCount: 1
+
+image:
+  repository: hilbertteam.gitlab.yandexcloud.net:5050/hilbert-team/devopsconf2025/argocd-worshop/backend-app
+  pullPolicy: Always
+  tag: "1.0.307"
+
+imagePullSecrets:
+  - name: registry-credentials
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: "nginx"
+  hosts:
+    - host: test-app.infra.argoworkshop.hilbertteam.com
+      paths:
+        - path: /api/v1/sum
+          pathType: Prefix

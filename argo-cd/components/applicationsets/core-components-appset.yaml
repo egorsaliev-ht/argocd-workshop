@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: default
+  namespace: argocd
+spec:
+  generators:
+  - git:
+      repoURL: https://hilbertteam.gitlab.yandexcloud.net/hilbert-team/devopsconf2025/argocd-worshop/argo-cd.git
+      revision: HEAD
+      directories:
+      - path: core/*
+  template:
+    metadata:
+      name: '{{path.basename}}'
+    spec:
+      project: default
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 15
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m
+        syncOptions:
+          - CreateNamespace=true
+      source:
+        repoURL: https://hilbertteam.gitlab.yandexcloud.net/hilbert-team/devopsconf2025/argocd-worshop/argo-cd.git
+        targetRevision: HEAD
+        path: '{{path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{path.basename}}'

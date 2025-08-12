@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: infrastructure
+  namespace: argocd
+spec:
+  description: Infrastructure apps
+  sourceRepos:
+  - '*'
+  destinations:
+  - server: https://kubernetes.default.svc
+    namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  roles:
+    - groups:
+        - argocd_admins
+      name: infrastructure-admin
+      description: Admin privileges to infrastructure project
+      policies:
+        - p, proj:infrastructure:infrastructure-admin, applications, *, *, allow
+        - p, proj:infrastructure:infrastructure-admin, clusters, get, *, allow
+        - p, proj:infrastructure:infrastructure-admin, repositories, create, *, allow
+        - p, proj:infrastructure:infrastructure-admin, repositories, update, *, allow
+        - p, proj:infrastructure:infrastructure-admin, repositories, delete, *, allow
+        - p, proj:infrastructure:infrastructure-admin, logs, get, *, allow
+        - p, proj:infrastructure:infrastructure-admin, exec, create, *, allow
+    - groups:
+        - argocd_readonly
+      name: infrastructure-readonly
+      description: Read-only privileges to infrastructure project
+      policies:
+        - p, proj:infrastructure:infrastructure-readonly, applications, get, infrastructure/*, allow
+        - p, proj:infrastructure:infrastructure-readonly, applications, sync, infrastructure/*, allow
+        - p, proj:infrastructure:infrastructure-readonly, applications, logs, infrastructure/*, allow

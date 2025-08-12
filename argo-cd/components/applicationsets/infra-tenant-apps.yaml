@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: infra-tenants-apps
+  namespace: argocd
+spec:
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  generators:
+  - git:
+      repoURL: https://hilbertteam.gitlab.yandexcloud.net/hilbert-team/devopsconf2025/argocd-worshop/gitops/k8s-infra/infrastructure.git
+      revision: HEAD
+      directories:
+      - path: '*'
+  template:
+    metadata:
+      name: '{{path.basename}}'
+    spec:
+      project: infrastructure
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 15
+          backoff:
+            duration: 15s
+            factor: 2
+            maxDuration: 5m
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+      source:
+        repoURL: https://hilbertteam.gitlab.yandexcloud.net/hilbert-team/devopsconf2025/argocd-worshop/gitops/k8s-infra/infrastructure.git
+        targetRevision: HEAD
+        path: '{{path}}'
+        helm:
+          valueFiles:
+          - 'secrets+age-import:///helm-secrets-private-keys/key.txt?secrets.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'infrastructure'
